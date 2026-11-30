@@ -26,6 +26,20 @@ Describe "PS Gsudo (PSv$($PSVersionTable.PSVersion.Major))" {
 	
 		gsudo !! | Should -Be 'Hello World'
 	}
+
+	It "Preserves trailing backslashes in quoted commands and history" {
+		gsudo 'Write-Output .\folder\' | Should -Be '.\folder\'
+		$LASTEXITCODE | Should -Be 0
+
+		@"
+#TYPE Microsoft.PowerShell.Commands.HistoryInfo
+"Id","CommandLine","ExecutionStatus","StartExecutionTime","EndExecutionTime","Duration"
+"1","Write-Output .\folder\","Completed","2/2/2022 12:13:11 PM","2/2/2022 12:13:11 PM","00:00:00.0421414"
+"@ | ConvertFrom-Csv | Add-History -ErrorAction stop
+
+		gsudo !! | Should -Be '.\folder\'
+		$LASTEXITCODE | Should -Be 0
+	}
 	
 	It "Elevates a ScriptBlock." {
 		$result = gsudo { (1+1) }
