@@ -81,12 +81,10 @@ namespace gsudo.Helpers
                     var parentProcessFileName = System.IO.Path.GetFileNameWithoutExtension(parentProcess.MainModule.FileName) ;
                     if (parentProcessFileName.In("BASH", "ASH", "SH", "BUSYBOX", "BUSYBOX64"))
                     {
-                        var grandparentFileName = System.IO.Path.GetFileNameWithoutExtension(GetParentProcess(parentProcess).MainModule.FileName);
-                        if (!grandparentFileName.Equals(parentProcessFileName, StringComparison.OrdinalIgnoreCase)) 
-                        {
-                            return parentId;
-                        }
-                        return GetCacheableRootProcessId(parentProcess);
+                        return GetBashCacheableRootProcessId(parentId, parentProcessFileName,
+                            () => GetParentProcess(parentProcess),
+                            ConsoleHelper.GetConsoleAttachedPids,
+                            () => GetCacheableRootProcessId(parentProcess));
                     }
                 }
                 catch
@@ -120,6 +118,28 @@ namespace gsudo.Helpers
             }
         
             return pid;
+        }
+
+        internal static int GetBashCacheableRootProcessId(int parentId, string parentProcessFileName,
+            Func<Process> getGrandparentProcess, Func<uint[]> getConsoleAttachedPids, Func<int> getNextRoot)
+        {
+            Process grandparentProcess = null;
+            try { grandparentProcess = getGrandparentProcess(); } catch { }
+
+            if (grandparentProcess == null)
+            {
+                // The wrapper's parent already exited (MSYS2/Cygwin). The wrapper pid changes
+                // on every call, so fallback to the first process attached to the console.
+                var pids = getConsoleAttachedPids();
+                if (pids != null && pids.Length > 0)
+                    return (int)pids[pids.Length - 1];
+                return parentId;
+            }
+
+            var grandparentFileName = System.IO.Path.GetFileNameWithoutExtension(grandparentProcess.MainModule.FileName);
+            if (!grandparentFileName.Equals(parentProcessFileName, StringComparison.OrdinalIgnoreCase))
+                return parentId;
+            return getNextRoot();
         }
 
         public static Process GetParentProcessExcludingShim(this Process process)
