@@ -13,6 +13,25 @@ namespace gsudo.Tests
     [TestClass]
     public class CommandToRunBuilderTests
     {
+        [TestMethod]
+        public void QuotePowerShellCommand_PreservesTrailingBackslashes()
+        {
+            foreach (var version in new[] { new Version(5, 1), new Version(7, 2), new Version(7, 5) })
+            {
+                foreach (int count in new[] { 0, 1, 2, 3 })
+                {
+                    string slashes = new string('\\', count);
+                    string encodedSlashes = new string('\\', count * 2);
+                    string expected = "\"Write-Output .\\folder" + encodedSlashes + "\"";
+                    var unquoted = ArgumentsHelper.SplitArgs("Write-Output .\\folder" + slashes);
+                    var quoted = ArgumentsHelper.SplitArgs("\"Write-Output .\\folder" + encodedSlashes + "\"");
+
+                    Assert.AreEqual(expected, CommandToRunBuilder.QuotePowerShellCommand(unquoted, version.Major == 5, version));
+                    Assert.AreEqual(expected, CommandToRunBuilder.QuotePowerShellCommand(quoted, version.Major == 5, version));
+                }
+            }
+        }
+
         // -----------------------------------------------------------------
         // EscapePowerShellCommandArgument
         // -----------------------------------------------------------------

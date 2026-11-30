@@ -138,34 +138,7 @@ namespace gsudo.Helpers
                         {
                             newArgs.Add("-Command");
 
-                            int last = args.Count - 1;
-
-                            if (args[0].StartsWith("\"", StringComparison.Ordinal) &&
-                                args[last].EndsWith("\"", StringComparison.Ordinal))
-                            {
-                                args[0] = args[0].Substring(1);
-                                args[last] = args[last].Substring(0, args[last].Length - 1);
-                            }
-
-                            //-- Fix issue in powershell with commands ending in \" as in "C:\Windows\"
-                            if (args[last].EndsWith("\\", StringComparison.Ordinal))
-                                args[last] += "\\";
-
-                            if (_currentShell == Shell.PowerShell) // Windows Powershell extra issues (not core)
-                            {
-                                //See https://stackoverflow.com/a/59960203/97471
-                                for (int i = 0; i < args.Count; i++)
-                                    if (args[i].EndsWith("\\\"", StringComparison.Ordinal))
-                                        args[i] = args[i].Substring(0, args[i].Length - 2) + "\\\\\"";
-                            }
-                            // ----
-
-                            string pscommand = string.Join(" ", args);
-
-                            pscommand = EscapePowerShellCommandArgument(pscommand, ShellHelper.GetInvokingShellVersion());
-                            pscommand = pscommand.Quote();
-
-                            newArgs.Add(pscommand);
+                            newArgs.Add(QuotePowerShellCommand(args, _currentShell == Shell.PowerShell, ShellHelper.GetInvokingShellVersion()));
                         }
                     }
 
@@ -265,6 +238,33 @@ namespace gsudo.Helpers
                         ArgumentsHelper.Quote(ArgumentsHelper.UnQuote(string.Join(" ", args.ToArray()))) };
                 }
             }
+        }
+
+        internal static string QuotePowerShellCommand(IList<string> args, bool isWindowsPowerShell, Version shellVersion)
+        {
+            int last = args.Count - 1;
+            bool alreadyQuoted = args[0].StartsWith("\"", StringComparison.Ordinal) &&
+                                 args[last].EndsWith("\"", StringComparison.Ordinal);
+            if (alreadyQuoted)
+            {
+                args[0] = args[0].Substring(1);
+                args[last] = args[last].Substring(0, args[last].Length - 1);
+            }
+            else
+            {
+                int trailingBackslashes = args[last].Length - args[last].TrimEnd('\\').Length;
+                args[last] += new string('\\', trailingBackslashes);
+            }
+
+            if (isWindowsPowerShell)
+            {
+                //See https://stackoverflow.com/a/59960203/97471
+                for (int i = 0; i < args.Count; i++)
+                    if (args[i].EndsWith("\\\"", StringComparison.Ordinal))
+                        args[i] = args[i].Substring(0, args[i].Length - 2) + "\\\\\"";
+            }
+
+            return EscapePowerShellCommandArgument(string.Join(" ", args), shellVersion).Quote();
         }
 
         /// <summary>
