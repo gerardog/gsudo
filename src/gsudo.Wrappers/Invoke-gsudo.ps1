@@ -192,30 +192,31 @@ $arguments += "-NoLogo", "-NonInteractive", "-OutputFormat", "Xml", "-InputForma
 
 # Must Read: https://stackoverflow.com/questions/68136128/how-do-i-call-the-powershell-cli-robustly-with-respect-to-character-encoding-i?noredirect=1&lq=1
 
-$result = $remoteCmd | & gsudo.exe @arguments *>&1
+try {
+	$remoteCmd | & gsudo.exe @arguments *>&1 | & {
+		process {
+			Set-StrictMode -Off #within this scope
+			$item = $_
 
-$host.ui.RawUI.WindowTitle = $windowTitle;
-
-& {
-	Set-StrictMode -Off #within this scope
-
-	ForEach ($item in $result)
-	{
-		if (
-		$item.psobject.Properties['Exception'] -and
-		($item.Exception.SerializedRemoteException.WasThrownFromThrowStatement -or
-		 $item.Exception.WasThrownFromThrowStatement)
-		)
-		{
-			throw $item
-		}
-		if ($item -is [System.Management.Automation.ErrorRecord])
-		{ 
-			Write-Error $item
-		}
-		else 
-		{ 
-			Write-Output $item; 
+			if (
+			$item.psobject.Properties['Exception'] -and
+			($item.Exception.SerializedRemoteException.WasThrownFromThrowStatement -or
+			 $item.Exception.WasThrownFromThrowStatement)
+			)
+			{
+				$host.ui.RawUI.WindowTitle = $windowTitle;
+				throw $item
+			}
+			if ($item -is [System.Management.Automation.ErrorRecord])
+			{ 
+				Write-Error $item
+			}
+			else 
+			{ 
+				Write-Output $item; 
+			}
 		}
 	}
+} finally {
+	$host.ui.RawUI.WindowTitle = $windowTitle;
 }
