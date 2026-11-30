@@ -81,7 +81,20 @@ namespace gsudo.Helpers
                     var parentProcessFileName = System.IO.Path.GetFileNameWithoutExtension(parentProcess.MainModule.FileName) ;
                     if (parentProcessFileName.In("BASH", "ASH", "SH", "BUSYBOX", "BUSYBOX64"))
                     {
-                        var grandparentFileName = System.IO.Path.GetFileNameWithoutExtension(GetParentProcess(parentProcess).MainModule.FileName);
+                        Process grandparentProcess = null;
+                        try { grandparentProcess = GetParentProcess(parentProcess); } catch { }
+
+                        if (grandparentProcess == null)
+                        {
+                            // The wrapper's parent already exited (MSYS2/Cygwin). The wrapper pid changes
+                            // on every call, so fallback to the first process attached to the console.
+                            var pids = ConsoleHelper.GetConsoleAttachedPids();
+                            if (pids != null && pids.Length > 0)
+                                return (int)pids[pids.Length - 1];
+                            return parentId;
+                        }
+
+                        var grandparentFileName = System.IO.Path.GetFileNameWithoutExtension(grandparentProcess.MainModule.FileName);
                         if (!grandparentFileName.Equals(parentProcessFileName, StringComparison.OrdinalIgnoreCase)) 
                         {
                             return parentId;
