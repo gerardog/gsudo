@@ -72,12 +72,9 @@ namespace gsudo.Rpc
                 PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance,
                 AccessControlType.Allow));
 
-            var networkSid = new SecurityIdentifier("S-1-5-2");
-            // deny remote connections.
-            ps.AddAccessRule(new PipeAccessRule(
-                networkSid, 
-                PipeAccessRights.FullControl, 
-                System.Security.AccessControl.AccessControlType.Deny));
+            // Note: No Deny rule for the NETWORK sid (S-1-5-2): OpenSSH sessions have it in their token,
+            // and it would prevent legit local callers from connecting. (gerardog/gsudo#412)
+            // Access is restricted to the allowed SID above, and clients are validated in IsAuthorized.
 
             bool isHighIntegrity = SecurityHelper.IsHighIntegrity();
 
